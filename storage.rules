@@ -1,0 +1,24 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Default deny for all storage objects
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+
+    // Official COLLEGE PRO MOBILE Android APK binaries (Unified Teacher, Parent & Student App)
+    match /mobile-apps/android/{fileName} {
+      allow read: if request.auth != null && request.auth.token.email_verified == true;
+      allow create, update: if request.auth != null &&
+        request.auth.token.email_verified == true &&
+        request.auth.token.email.lower() == 'hammadasghar692@gmail.com' &&
+        fileName.matches('^[a-zA-Z0-9._\\-]+\\.apk$') &&
+        request.resource.size > 0 &&
+        request.resource.size <= 150 * 1024 * 1024;
+      allow delete: if request.auth != null &&
+        request.auth.token.email_verified == true &&
+        request.auth.token.email.lower() == 'hammadasghar692@gmail.com';
+    }
+  }
+}

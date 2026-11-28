@@ -1,0 +1,1012 @@
+{
+  "entities": {
+    "AdminUser": {
+      "title": "Admin User",
+      "description": "Authorized campus administrator profile registered in COLLEGE PRO.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "username": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 64
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "enum": ["Campus Administrator"]
+        },
+        "campus": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "username", "displayName", "email", "role", "campus", "createdAt"]
+    },
+    "ClassRecord": {
+      "title": "Class",
+      "description": "Separate academic class and section offered at Kabirwala Campus.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 32,
+          "pattern": "^[A-Z0-9\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "section": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "shift": {
+          "type": "string",
+          "enum": ["Morning", "Evening"]
+        },
+        "room": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["code", "name", "section", "shift", "room", "createdBy", "createdAt"]
+    },
+    "SubjectRecord": {
+      "title": "Subject",
+      "description": "Academic subject linked to a valid class and optionally an assigned teacher.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 24,
+          "pattern": "^[A-Z0-9\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "classId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "teacherId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["code", "name", "classId", "createdBy", "createdAt"]
+    },
+    "TeacherRecord": {
+      "title": "Teacher",
+      "description": "Campus teacher with a unique employee ID and assigned class list.",
+      "type": "object",
+      "properties": {
+        "employeeId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 32,
+          "pattern": "^[A-Z0-9\\-]+$"
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "subject": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "qualification": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "phone": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 24
+        },
+        "classIds": {
+          "type": "array",
+          "description": "Bounded list of assigned Class document IDs (max 25)."
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["employeeId", "fullName", "subject", "qualification", "phone", "classIds", "createdBy", "createdAt"]
+    },
+    "StudentRecord": {
+      "title": "Student",
+      "description": "Admin-registered student with a unique registration number assigned to an existing class.",
+      "type": "object",
+      "properties": {
+        "rollNo": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 32,
+          "pattern": "^[A-Z0-9\\-]+$"
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "fatherName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "classId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "className": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "section": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "phone": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 24
+        },
+        "feeStatus": {
+          "type": "string",
+          "enum": ["Paid", "Pending", "Overdue"]
+        },
+        "enrolledDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "viewerEmails": {
+          "type": "array",
+          "description": "Bounded list of authorized lowercase emails (student, linked parents, assigned teachers; max 50)."
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["rollNo", "fullName", "fatherName", "classId", "className", "section", "phone", "feeStatus", "enrolledDate", "createdBy", "createdAt"]
+    },
+    "ParentAccount": {
+      "title": "Parent Account",
+      "description": "Parent or guardian account linked strictly to their own enrolled students.",
+      "type": "object",
+      "properties": {
+        "fullName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "phone": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 24
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 120
+        },
+        "studentIds": {
+          "type": "array",
+          "description": "Bounded list of linked Student document IDs (max 10)."
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["fullName", "phone", "studentIds", "createdBy", "createdAt"]
+    },
+    "FeeVoucherRecord": {
+      "title": "Fee Record",
+      "description": "Student tuition and admission fee challan voucher with payment status.",
+      "type": "object",
+      "properties": {
+        "challanNo": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 32,
+          "pattern": "^[A-Z0-9\\-]+$"
+        },
+        "studentId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "studentName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "rollNo": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 32,
+          "pattern": "^[A-Z0-9\\-]+$"
+        },
+        "className": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "billingMonth": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "amountPkr": {
+          "type": "number"
+        },
+        "dueDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Paid", "Pending", "Overdue"]
+        },
+        "paidAt": {
+          "type": "string",
+          "maxLength": 10
+        },
+        "viewerEmails": {
+          "type": "array",
+          "description": "Bounded list of authorized lowercase emails (student and linked parents; max 50)."
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["challanNo", "studentId", "studentName", "rollNo", "className", "billingMonth", "amountPkr", "dueDate", "status", "createdBy", "createdAt"]
+    },
+    "FeeTransactionRecord": {
+      "title": "Fee Payment Transaction",
+      "description": "Immutable transaction audit record written atomically when a fee voucher is collected.",
+      "type": "object",
+      "properties": {
+        "voucherId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "studentId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "challanNo": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 32,
+          "pattern": "^[A-Z0-9\\-]+$"
+        },
+        "amountPkr": {
+          "type": "number"
+        },
+        "paidDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "recordedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["voucherId", "studentId", "challanNo", "amountPkr", "paidDate", "recordedBy", "createdAt"]
+    },
+    "AttendanceRecord": {
+      "title": "Daily Attendance",
+      "description": "Daily attendance mark referencing a valid student and class.",
+      "type": "object",
+      "properties": {
+        "date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "studentId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "rollNo": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 32,
+          "pattern": "^[A-Z0-9\\-]+$"
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "classId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "className": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "section": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "mark": {
+          "type": "string",
+          "enum": ["Present", "Absent", "Leave"]
+        },
+        "viewerEmails": {
+          "type": "array",
+          "description": "Bounded list of authorized lowercase emails (student, linked parents, assigned teachers; max 50)."
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["date", "studentId", "rollNo", "fullName", "classId", "className", "section", "mark", "createdBy", "createdAt"]
+    },
+    "ExamScheduleRecord": {
+      "title": "Examination",
+      "description": "Scheduled campus examination referencing an existing class.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "classId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "className": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "subject": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "examDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "timeSlot": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "room": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "invigilator": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "viewerEmails": {
+          "type": "array",
+          "description": "Bounded list of authorized lowercase emails for class exams (max 500)."
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["title", "classId", "className", "subject", "examDate", "timeSlot", "room", "invigilator", "createdBy", "createdAt"]
+    },
+    "ExaminationMarkRecord": {
+      "title": "Examination Marks",
+      "description": "Student score referencing a valid examination and enrolled student.",
+      "type": "object",
+      "properties": {
+        "examId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "studentId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "obtainedMarks": {
+          "type": "number"
+        },
+        "totalMarks": {
+          "type": "number"
+        },
+        "grade": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 8
+        },
+        "viewerEmails": {
+          "type": "array",
+          "description": "Bounded list of authorized lowercase emails (student, linked parents, assigned teachers; max 50)."
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["examId", "studentId", "obtainedMarks", "totalMarks", "grade", "createdBy", "createdAt"]
+    },
+    "CampusNoticeRecord": {
+      "title": "Campus Notice",
+      "description": "Official campus announcement circular published by an administrator.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Academic", "Examination", "Administration", "Fee Desk"]
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 400
+        },
+        "publishedAt": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "viewerEmails": {
+          "type": "array",
+          "description": "Bounded list of authorized campus mobile account emails (max 500)."
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["title", "category", "summary", "publishedAt", "createdBy", "createdAt"]
+    },
+    "UniqueIndexLock": {
+      "title": "Unique Identifier Lock",
+      "description": "Atomic uniqueness lock guaranteeing no duplicate student registration numbers or teacher employee IDs.",
+      "type": "object",
+      "properties": {
+        "targetId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["targetId", "createdBy", "createdAt"]
+    },
+    "MobileAppRelease": {
+      "title": "Mobile App Release",
+      "description": "Official Teacher, Parent & Student unified Android APK release metadata stored in Firestore and linked to Firebase Storage.",
+      "type": "object",
+      "properties": {
+        "appName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "audience": {
+          "type": "string",
+          "enum": ["Teachers & Parents", "Teachers, Parents & Students"]
+        },
+        "versionName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "pattern": "^[0-9]+\\.[0-9]+(\\.[0-9]+)?([\\-][a-zA-Z0-9\\.]+)?$"
+        },
+        "versionCode": {
+          "type": "number"
+        },
+        "releaseDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "downloadUrl": {
+          "type": "string",
+          "minLength": 12,
+          "maxLength": 2048,
+          "pattern": "^https://.+$"
+        },
+        "storagePath": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 300
+        },
+        "fileName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "fileSizeBytes": {
+          "type": "number"
+        },
+        "sha256": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "minAndroidVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "updateAnnouncement": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "installationInstructions": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "isActive": {
+          "type": "boolean"
+        },
+        "downloadCount": {
+          "type": "number"
+        },
+        "lastDownloadedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "viewerEmails": {
+          "type": "array",
+          "description": "Bounded list of authorized campus mobile account emails (max 500)."
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "appName",
+        "audience",
+        "versionName",
+        "versionCode",
+        "releaseDate",
+        "downloadUrl",
+        "storagePath",
+        "fileName",
+        "fileSizeBytes",
+        "minAndroidVersion",
+        "updateAnnouncement",
+        "installationInstructions",
+        "isActive",
+        "downloadCount",
+        "createdBy",
+        "createdAt"
+      ]
+    },
+    "MobileAppDownloadLog": {
+      "title": "Mobile App Download Audit Entry",
+      "description": "Immutable download event recorded whenever the official Android APK is downloaded.",
+      "type": "object",
+      "properties": {
+        "releaseId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "versionName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "channel": {
+          "type": "string",
+          "enum": ["Admin Portal", "Teacher", "Parent", "Student"]
+        },
+        "downloadedDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "recordedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["releaseId", "versionName", "channel", "downloadedDate", "recordedBy", "createdAt"]
+    },
+    "MobileAccount": {
+      "title": "Mobile User Access Account",
+      "description": "Admin-assigned Google email role mapping authorizing Teacher, Parent, or Student access in COLLEGE PRO MOBILE.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 120,
+          "pattern": "^[a-z0-9._%+\\-]+@[a-z0-9.\\-]+\\.[a-z]{2,}$"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["teacher", "parent", "student"]
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "entityId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "classIds": {
+          "type": "array",
+          "description": "Bounded list of authorized Class IDs (max 25)."
+        },
+        "studentIds": {
+          "type": "array",
+          "description": "Bounded list of linked Student IDs (max 10)."
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["email", "role", "displayName", "entityId", "classIds", "studentIds", "active", "createdBy", "createdAt"]
+    },
+    "ClassTimetableSlot": {
+      "title": "Class Timetable Period",
+      "description": "Weekly scheduled class period displayed in Student, Parent, and Teacher mobile portals.",
+      "type": "object",
+      "properties": {
+        "classId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "className": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "dayOfWeek": {
+          "type": "string",
+          "enum": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
+        },
+        "startTime": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 16
+        },
+        "endTime": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 16
+        },
+        "subject": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "teacherName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "room": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "viewerEmails": {
+          "type": "array",
+          "description": "Bounded list of authorized lowercase emails for this class (max 500)."
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["classId", "className", "dayOfWeek", "startTime", "endTime", "subject", "teacherName", "room", "createdBy", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Authorized campus administrator profiles keyed by Firebase Auth UID."
+    },
+    "/classes/{classId}": {
+      "schema": { "$ref": "#/entities/ClassRecord" },
+      "description": "Campus classes and sections managed by the administrator."
+    },
+    "/subjects/{subjectId}": {
+      "schema": { "$ref": "#/entities/SubjectRecord" },
+      "description": "Academic subjects linked to valid classes and teachers."
+    },
+    "/teachers/{teacherId}": {
+      "schema": { "$ref": "#/entities/TeacherRecord" },
+      "description": "Campus teachers with unique employee IDs and assigned classes."
+    },
+    "/teacherEmployeeIds/{employeeId}": {
+      "schema": { "$ref": "#/entities/UniqueIndexLock" },
+      "description": "Atomic uniqueness lock guaranteeing unique teacher employee IDs."
+    },
+    "/students/{studentId}": {
+      "schema": { "$ref": "#/entities/StudentRecord" },
+      "description": "Admin-registered students with unique registration numbers."
+    },
+    "/studentRollNumbers/{rollNo}": {
+      "schema": { "$ref": "#/entities/UniqueIndexLock" },
+      "description": "Atomic uniqueness lock guaranteeing unique student registration numbers."
+    },
+    "/parentAccounts/{parentId}": {
+      "schema": { "$ref": "#/entities/ParentAccount" },
+      "description": "Parent accounts linked to their enrolled students."
+    },
+    "/feeVouchers/{voucherId}": {
+      "schema": { "$ref": "#/entities/FeeVoucherRecord" },
+      "description": "Student tuition and admission fee challans."
+    },
+    "/feeTransactions/{transactionId}": {
+      "schema": { "$ref": "#/entities/FeeTransactionRecord" },
+      "description": "Immutable payment audit ledger records created atomically on fee collection."
+    },
+    "/attendance/{attendanceId}": {
+      "schema": { "$ref": "#/entities/AttendanceRecord" },
+      "description": "Daily attendance records keyed by YYYY-MM-DD_studentId."
+    },
+    "/examinations/{examId}": {
+      "schema": { "$ref": "#/entities/ExamScheduleRecord" },
+      "description": "Scheduled campus examinations referencing valid classes."
+    },
+    "/examinationMarks/{markId}": {
+      "schema": { "$ref": "#/entities/ExaminationMarkRecord" },
+      "description": "Student examination marks referencing valid exams and students."
+    },
+    "/campusNotices/{noticeId}": {
+      "schema": { "$ref": "#/entities/CampusNoticeRecord" },
+      "description": "Official campus circulars and administrative notices."
+    },
+    "/mobileAppReleases/{releaseId}": {
+      "schema": { "$ref": "#/entities/MobileAppRelease" },
+      "description": "Official Teacher, Parent & Student unified Android APK releases and download metadata."
+    },
+    "/mobileAppDownloads/{downloadId}": {
+      "schema": { "$ref": "#/entities/MobileAppDownloadLog" },
+      "description": "Immutable download statistics audit log for Android APK releases."
+    },
+    "/mobileAccounts/{emailKey}": {
+      "schema": { "$ref": "#/entities/MobileAccount" },
+      "description": "Admin-assigned Google email role directory authorizing Teacher, Parent, and Student logins in COLLEGE PRO MOBILE."
+    },
+    "/classTimetables/{slotId}": {
+      "schema": { "$ref": "#/entities/ClassTimetableSlot" },
+      "description": "Weekly class timetable slots linked to valid campus classes."
+    }
+  }
+}

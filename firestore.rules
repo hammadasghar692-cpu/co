@@ -1,0 +1,856 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Global Default-Deny Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // Hardened Global Helpers
+    // =========================================================================
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedSignedIn() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedSignedIn() && request.auth.token.email.lower() == 'hammadasghar692@gmail.com';
+    }
+
+    // Used only for single-doc operations (get/create/update/delete), never inside allow list.
+    function isAdmin() {
+      return isBootstrappedAdmin() ||
+        (isVerifiedSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function hasMobileAccount() {
+      return isVerifiedSignedIn() &&
+        exists(/databases/$(database)/documents/mobileAccounts/$(request.auth.token.email.lower()));
+    }
+
+    function getMobileAccount() {
+      return get(/databases/$(database)/documents/mobileAccounts/$(request.auth.token.email.lower())).data;
+    }
+
+    function isActiveMobileUser() {
+      return hasMobileAccount() && getMobileAccount().active == true;
+    }
+
+    function isActiveTeacher() {
+      return isActiveMobileUser() && getMobileAccount().role == 'teacher';
+    }
+
+    function isActiveTeacherForClass(classId) {
+      return isActiveTeacher() && classId in getMobileAccount().classIds;
+    }
+
+    function isActiveMobileForClass(classId) {
+      return isActiveMobileUser() && classId in getMobileAccount().classIds;
+    }
+
+    function isActiveMobileForStudent(studentId) {
+      return isActiveMobileUser() && (
+        (getMobileAccount().role == 'student' && getMobileAccount().entityId == studentId) ||
+        (getMobileAccount().role == 'parent' && studentId in getMobileAccount().studentIds)
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidEmailId(email) {
+      return email is string &&
+        email.size() >= 5 &&
+        email.size() <= 120 &&
+        email.matches('^[a-z0-9._%+\\-]+@[a-z0-9.\\-]+\\.[a-z]{2,}$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isNonEmptyString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isDateString(val) {
+      return val is string && val.size() == 10 && val.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function isCodeString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen && val.matches('^[A-Z0-9\\-]+$');
+    }
+
+    function isBoundedIdList(listVal, maxLen) {
+      return listVal is list &&
+        listVal.size() <= maxLen &&
+        (listVal.size() == 0 || isValidId(listVal[0]));
+    }
+
+    function isBoundedEmailList(listVal, maxLen) {
+      return listVal is list &&
+        listVal.size() <= maxLen &&
+        (listVal.size() == 0 || isValidEmailId(listVal[0]));
+    }
+
+    // Pillar 8: Zero get()/exists() in allow list. Evaluates strictly against resource.data.
+    function isListAuthorized() {
+      return isBootstrappedAdmin() ||
+        (isVerifiedSignedIn() && existing().createdBy == request.auth.uid);
+    }
+
+    function isMobileViewerListed() {
+      return isVerifiedSignedIn() &&
+        'viewerEmails' in existing() &&
+        existing().viewerEmails is list &&
+        request.auth.token.email.lower() in existing().viewerEmails;
+    }
+
+    // =========================================================================
+    // Entity Validation Blueprints (Anti-Update-Gap)
+    // =========================================================================
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['uid', 'username', 'displayName', 'email', 'role', 'campus', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'username', 'displayName', 'email', 'role', 'campus', 'createdAt']) &&
+        isValidId(data.uid) &&
+        isNonEmptyString(data.username, 3, 64) &&
+        isNonEmptyString(data.displayName, 1, 80) &&
+        isNonEmptyString(data.email, 3, 120) &&
+        data.role == 'Campus Administrator' &&
+        isNonEmptyString(data.campus, 1, 80) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidClass(data) {
+      return data.keys().hasAll(['code', 'name', 'section', 'shift', 'room', 'createdBy', 'createdAt']) &&
+        data.keys().hasOnly(['code', 'name', 'section', 'shift', 'room', 'createdBy', 'createdAt']) &&
+        isCodeString(data.code, 3, 32) &&
+        isNonEmptyString(data.name, 1, 80) &&
+        isNonEmptyString(data.section, 1, 32) &&
+        (data.shift == 'Morning' || data.shift == 'Evening') &&
+        isNonEmptyString(data.room, 1, 40) &&
+        isValidId(data.createdBy) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidSubject(data) {
+      return data.keys().hasAll(['code', 'name', 'classId', 'createdBy', 'createdAt']) &&
+        data.keys().hasOnly(['code', 'name', 'classId', 'teacherId', 'createdBy', 'createdAt']) &&
+        isCodeString(data.code, 2, 24) &&
+        isNonEmptyString(data.name, 1, 80) &&
+        isValidId(data.classId) &&
+        (!('teacherId' in data) || (data.teacherId is string && data.teacherId.size() <= 128)) &&
+        isValidId(data.createdBy) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidTeacher(data) {
+      return data.keys().hasAll(['employeeId', 'fullName', 'subject', 'qualification', 'phone', 'classIds', 'createdBy', 'createdAt']) &&
+        data.keys().hasOnly(['employeeId', 'fullName', 'subject', 'qualification', 'phone', 'classIds', 'createdBy', 'createdAt', 'updatedAt']) &&
+        isCodeString(data.employeeId, 3, 32) &&
+        isNonEmptyString(data.fullName, 1, 80) &&
+        isNonEmptyString(data.subject, 1, 60) &&
+        isNonEmptyString(data.qualification, 1, 60) &&
+        isNonEmptyString(data.phone, 5, 24) &&
+        isBoundedIdList(data.classIds, 25) &&
+        isValidId(data.createdBy) &&
+        data.createdAt is timestamp &&
+        (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    function isValidStudent(data) {
+      return data.keys().hasAll(['rollNo', 'fullName', 'fatherName', 'classId', 'className', 'section', 'phone', 'feeStatus', 'enrolledDate', 'createdBy', 'createdAt']) &&
+        data.keys().hasOnly(['rollNo', 'fullName', 'fatherName', 'classId', 'className', 'section', 'phone', 'feeStatus', 'enrolledDate', 'viewerEmails', 'createdBy', 'createdAt', 'updatedAt']) &&
+        isCodeString(data.rollNo, 4, 32) &&
+        isNonEmptyString(data.fullName, 1, 80) &&
+        isNonEmptyString(data.fatherName, 1, 80) &&
+        isValidId(data.classId) &&
+        isNonEmptyString(data.className, 1, 80) &&
+        isNonEmptyString(data.section, 1, 32) &&
+        isNonEmptyString(data.phone, 5, 24) &&
+        (data.feeStatus == 'Paid' || data.feeStatus == 'Pending' || data.feeStatus == 'Overdue') &&
+        isDateString(data.enrolledDate) &&
+        (!('viewerEmails' in data) || isBoundedEmailList(data.viewerEmails, 50)) &&
+        isValidId(data.createdBy) &&
+        data.createdAt is timestamp &&
+        (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    function isValidParentAccount(data) {
+      return data.keys().hasAll(['fullName', 'phone', 'studentIds', 'createdBy', 'createdAt']) &&
+        data.keys().hasOnly(['fullName', 'phone', 'email', 'studentIds', 'createdBy', 'createdAt']) &&
+        isNonEmptyString(data.fullName, 1, 80) &&
+        isNonEmptyString(data.phone, 5, 24) &&
+        (!('email' in data) || isNonEmptyString(data.email, 3, 120)) &&
+        isBoundedIdList(data.studentIds, 10) &&
+        isValidId(data.createdBy) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidFeeVoucher(data) {
+      return data.keys().hasAll(['challanNo', 'studentId', 'studentName', 'rollNo', 'className', 'billingMonth', 'amountPkr', 'dueDate', 'status', 'createdBy', 'createdAt']) &&
+        data.keys().hasOnly(['challanNo', 'studentId', 'studentName', 'rollNo', 'className', 'billingMonth', 'amountPkr', 'dueDate', 'status', 'paidAt', 'viewerEmails', 'createdBy', 'createdAt', 'updatedAt']) &&
+        isCodeString(data.challanNo, 4, 32) &&
+        isValidId(data.studentId) &&
+        isNonEmptyString(data.studentName, 1, 80) &&
+        isCodeString(data.rollNo, 4, 32) &&
+        isNonEmptyString(data.className, 1, 120) &&
+        isNonEmptyString(data.billingMonth, 1, 64) &&
+        data.amountPkr is number && data.amountPkr >= 0 && data.amountPkr <= 500000 &&
+        isDateString(data.dueDate) &&
+        (data.status == 'Paid' || data.status == 'Pending' || data.status == 'Overdue') &&
+        (!('paidAt' in data) || data.paidAt == null || isDateString(data.paidAt)) &&
+        (!('viewerEmails' in data) || isBoundedEmailList(data.viewerEmails, 50)) &&
+        isValidId(data.createdBy) &&
+        data.createdAt is timestamp &&
+        (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    function isValidFeeTransaction(data) {
+      return data.keys().hasAll(['voucherId', 'studentId', 'challanNo', 'amountPkr', 'paidDate', 'recordedBy', 'createdAt']) &&
+        data.keys().hasOnly(['voucherId', 'studentId', 'challanNo', 'amountPkr', 'paidDate', 'recordedBy', 'createdAt']) &&
+        isValidId(data.voucherId) &&
+        isValidId(data.studentId) &&
+        isCodeString(data.challanNo, 4, 32) &&
+        data.amountPkr is number && data.amountPkr > 0 && data.amountPkr <= 500000 &&
+        isDateString(data.paidDate) &&
+        isValidId(data.recordedBy) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidAttendance(data) {
+      return data.keys().hasAll(['date', 'studentId', 'rollNo', 'fullName', 'classId', 'className', 'section', 'mark', 'createdBy', 'createdAt']) &&
+        data.keys().hasOnly(['date', 'studentId', 'rollNo', 'fullName', 'classId', 'className', 'section', 'mark', 'viewerEmails', 'createdBy', 'createdAt', 'updatedAt']) &&
+        isDateString(data.date) &&
+        isValidId(data.studentId) &&
+        isCodeString(data.rollNo, 4, 32) &&
+        isNonEmptyString(data.fullName, 1, 80) &&
+        isValidId(data.classId) &&
+        isNonEmptyString(data.className, 1, 80) &&
+        isNonEmptyString(data.section, 1, 32) &&
+        (data.mark == 'Present' || data.mark == 'Absent' || data.mark == 'Leave') &&
+        (!('viewerEmails' in data) || isBoundedEmailList(data.viewerEmails, 50)) &&
+        isValidId(data.createdBy) &&
+        data.createdAt is timestamp &&
+        (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    function isValidExam(data) {
+      return data.keys().hasAll(['title', 'classId', 'className', 'subject', 'examDate', 'timeSlot', 'room', 'invigilator', 'createdBy', 'createdAt']) &&
+        data.keys().hasOnly(['title', 'classId', 'className', 'subject', 'examDate', 'timeSlot', 'room', 'invigilator', 'viewerEmails', 'createdBy', 'createdAt']) &&
+        isNonEmptyString(data.title, 1, 80) &&
+        isValidId(data.classId) &&
+        isNonEmptyString(data.className, 1, 120) &&
+        isNonEmptyString(data.subject, 1, 80) &&
+        isDateString(data.examDate) &&
+        isNonEmptyString(data.timeSlot, 1, 40) &&
+        isNonEmptyString(data.room, 1, 60) &&
+        isNonEmptyString(data.invigilator, 1, 80) &&
+        (!('viewerEmails' in data) || isBoundedEmailList(data.viewerEmails, 500)) &&
+        isValidId(data.createdBy) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidExamMark(data) {
+      return data.keys().hasAll(['examId', 'studentId', 'obtainedMarks', 'totalMarks', 'grade', 'createdBy', 'createdAt']) &&
+        data.keys().hasOnly(['examId', 'studentId', 'obtainedMarks', 'totalMarks', 'grade', 'viewerEmails', 'createdBy', 'createdAt', 'updatedAt']) &&
+        isValidId(data.examId) &&
+        isValidId(data.studentId) &&
+        data.obtainedMarks is number && data.obtainedMarks >= 0 && data.obtainedMarks <= 1000 &&
+        data.totalMarks is number && data.totalMarks > 0 && data.totalMarks <= 1000 &&
+        data.obtainedMarks <= data.totalMarks &&
+        isNonEmptyString(data.grade, 1, 8) &&
+        (!('viewerEmails' in data) || isBoundedEmailList(data.viewerEmails, 50)) &&
+        isValidId(data.createdBy) &&
+        data.createdAt is timestamp &&
+        (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    function isValidNotice(data) {
+      return data.keys().hasAll(['title', 'category', 'summary', 'publishedAt', 'createdBy', 'createdAt']) &&
+        data.keys().hasOnly(['title', 'category', 'summary', 'publishedAt', 'viewerEmails', 'createdBy', 'createdAt']) &&
+        isNonEmptyString(data.title, 1, 100) &&
+        (data.category == 'Academic' || data.category == 'Examination' || data.category == 'Administration' || data.category == 'Fee Desk') &&
+        isNonEmptyString(data.summary, 1, 400) &&
+        isDateString(data.publishedAt) &&
+        (!('viewerEmails' in data) || isBoundedEmailList(data.viewerEmails, 500)) &&
+        isValidId(data.createdBy) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidUniqueLock(data) {
+      return data.keys().hasAll(['targetId', 'createdBy', 'createdAt']) &&
+        data.keys().hasOnly(['targetId', 'createdBy', 'createdAt']) &&
+        isValidId(data.targetId) &&
+        isValidId(data.createdBy) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidMobileAppRelease(data) {
+      return data.keys().hasAll([
+          'appName', 'audience', 'versionName', 'versionCode', 'releaseDate',
+          'downloadUrl', 'storagePath', 'fileName', 'fileSizeBytes',
+          'minAndroidVersion', 'updateAnnouncement', 'installationInstructions',
+          'isActive', 'downloadCount', 'createdBy', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'appName', 'audience', 'versionName', 'versionCode', 'releaseDate',
+          'downloadUrl', 'storagePath', 'fileName', 'fileSizeBytes', 'sha256',
+          'minAndroidVersion', 'updateAnnouncement', 'installationInstructions',
+          'isActive', 'downloadCount', 'lastDownloadedAt', 'viewerEmails',
+          'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        isNonEmptyString(data.appName, 1, 80) &&
+        (data.audience == 'Teachers & Parents' || data.audience == 'Teachers, Parents & Students') &&
+        isNonEmptyString(data.versionName, 1, 32) &&
+        data.versionName.matches('^[0-9]+\\.[0-9]+(\\.[0-9]+)?([\\-][a-zA-Z0-9\\.]+)?$') &&
+        data.versionCode is number && data.versionCode >= 1 && data.versionCode <= 999999 &&
+        isDateString(data.releaseDate) &&
+        isNonEmptyString(data.downloadUrl, 12, 2048) &&
+        data.downloadUrl.matches('^https://.+$') &&
+        data.storagePath is string && data.storagePath.size() <= 300 &&
+        isNonEmptyString(data.fileName, 1, 160) &&
+        data.fileSizeBytes is number && data.fileSizeBytes >= 0 && data.fileSizeBytes <= 200000000 &&
+        (!('sha256' in data) || (data.sha256 is string && data.sha256.size() <= 64)) &&
+        isNonEmptyString(data.minAndroidVersion, 1, 40) &&
+        isNonEmptyString(data.updateAnnouncement, 1, 1000) &&
+        isNonEmptyString(data.installationInstructions, 1, 2000) &&
+        data.isActive is bool &&
+        data.downloadCount is number && data.downloadCount >= 0 && data.downloadCount <= 10000000 &&
+        (!('lastDownloadedAt' in data) || data.lastDownloadedAt == null || data.lastDownloadedAt is timestamp) &&
+        (!('viewerEmails' in data) || isBoundedEmailList(data.viewerEmails, 500)) &&
+        isValidId(data.createdBy) &&
+        data.createdAt is timestamp &&
+        (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    function isValidMobileAppDownload(data) {
+      return data.keys().hasAll(['releaseId', 'versionName', 'channel', 'downloadedDate', 'recordedBy', 'createdAt']) &&
+        data.keys().hasOnly(['releaseId', 'versionName', 'channel', 'downloadedDate', 'recordedBy', 'createdAt']) &&
+        isValidId(data.releaseId) &&
+        isNonEmptyString(data.versionName, 1, 32) &&
+        (data.channel == 'Admin Portal' || data.channel == 'Teacher' || data.channel == 'Parent' || data.channel == 'Student') &&
+        isDateString(data.downloadedDate) &&
+        isValidId(data.recordedBy) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidMobileAccount(data) {
+      return data.keys().hasAll(['email', 'role', 'displayName', 'entityId', 'classIds', 'studentIds', 'active', 'createdBy', 'createdAt']) &&
+        data.keys().hasOnly(['email', 'role', 'displayName', 'entityId', 'classIds', 'studentIds', 'active', 'createdBy', 'createdAt', 'updatedAt']) &&
+        isValidEmailId(data.email) &&
+        (data.role == 'teacher' || data.role == 'parent' || data.role == 'student') &&
+        isNonEmptyString(data.displayName, 1, 80) &&
+        isValidId(data.entityId) &&
+        isBoundedIdList(data.classIds, 25) &&
+        isBoundedIdList(data.studentIds, 10) &&
+        data.active is bool &&
+        isValidId(data.createdBy) &&
+        data.createdAt is timestamp &&
+        (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    function isValidClassTimetable(data) {
+      return data.keys().hasAll(['classId', 'className', 'dayOfWeek', 'startTime', 'endTime', 'subject', 'teacherName', 'room', 'createdBy', 'createdAt']) &&
+        data.keys().hasOnly(['classId', 'className', 'dayOfWeek', 'startTime', 'endTime', 'subject', 'teacherName', 'room', 'viewerEmails', 'createdBy', 'createdAt', 'updatedAt']) &&
+        isValidId(data.classId) &&
+        isNonEmptyString(data.className, 1, 120) &&
+        (
+          data.dayOfWeek == 'Monday' || data.dayOfWeek == 'Tuesday' ||
+          data.dayOfWeek == 'Wednesday' || data.dayOfWeek == 'Thursday' ||
+          data.dayOfWeek == 'Friday' || data.dayOfWeek == 'Saturday'
+        ) &&
+        isNonEmptyString(data.startTime, 4, 16) &&
+        isNonEmptyString(data.endTime, 4, 16) &&
+        isNonEmptyString(data.subject, 1, 80) &&
+        isNonEmptyString(data.teacherName, 1, 80) &&
+        isNonEmptyString(data.room, 1, 60) &&
+        (!('viewerEmails' in data) || isBoundedEmailList(data.viewerEmails, 500)) &&
+        isValidId(data.createdBy) &&
+        data.createdAt is timestamp &&
+        (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    // =========================================================================
+    // Collection Rules (Complete Coverage of All 18 Blueprint Collections)
+    // =========================================================================
+
+    match /admins/{adminId} {
+      allow get: if isVerifiedSignedIn() && isValidId(adminId) && (request.auth.uid == adminId || isAdmin());
+      allow list: if isBootstrappedAdmin();
+      allow create: if isVerifiedSignedIn() &&
+        isValidId(adminId) &&
+        isValidAdminUser(incoming()) &&
+        incoming().uid == adminId &&
+        incoming().createdAt == request.time &&
+        isAdmin();
+      allow update: if isVerifiedSignedIn() &&
+        isValidId(adminId) &&
+        isValidAdminUser(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'username']) &&
+        isAdmin();
+      allow delete: if isBootstrappedAdmin() && isValidId(adminId) && adminId != request.auth.uid;
+    }
+
+    match /mobileAccounts/{emailKey} {
+      allow get: if isVerifiedSignedIn() &&
+        isValidEmailId(emailKey) &&
+        (request.auth.token.email.lower() == emailKey || isAdmin());
+      allow list: if isListAuthorized();
+      allow create: if isVerifiedSignedIn() &&
+        isValidEmailId(emailKey) &&
+        isValidMobileAccount(incoming()) &&
+        incoming().email == emailKey &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        isAdmin();
+      allow update: if isVerifiedSignedIn() &&
+        isValidEmailId(emailKey) &&
+        isValidMobileAccount(incoming()) &&
+        incoming().email == existing().email &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'role', 'displayName', 'entityId', 'classIds', 'studentIds', 'active', 'updatedAt'
+        ]) &&
+        isAdmin();
+      allow delete: if isVerifiedSignedIn() && isValidEmailId(emailKey) && isAdmin();
+    }
+
+    match /classes/{classId} {
+      allow get: if isVerifiedSignedIn() &&
+        isValidId(classId) &&
+        (isAdmin() || isActiveMobileForClass(classId));
+      allow list: if isListAuthorized();
+      allow create: if isVerifiedSignedIn() &&
+        isValidId(classId) &&
+        isValidClass(incoming()) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        isAdmin();
+      allow update: if isVerifiedSignedIn() &&
+        isValidId(classId) &&
+        isValidClass(incoming()) &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'section', 'shift', 'room']) &&
+        isAdmin();
+      allow delete: if isVerifiedSignedIn() && isValidId(classId) && isAdmin();
+    }
+
+    match /classTimetables/{slotId} {
+      allow get: if isVerifiedSignedIn() &&
+        isValidId(slotId) &&
+        (isAdmin() || isActiveMobileForClass(existing().classId));
+      allow list: if isListAuthorized() || isMobileViewerListed();
+      allow create: if isVerifiedSignedIn() &&
+        isValidId(slotId) &&
+        isValidClassTimetable(incoming()) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        isAdmin() &&
+        exists(/databases/$(database)/documents/classes/$(incoming().classId));
+      allow update: if isVerifiedSignedIn() &&
+        isValidId(slotId) &&
+        isValidClassTimetable(incoming()) &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().classId == existing().classId &&
+        incoming().updatedAt == request.time &&
+        (
+          incoming().diff(existing()).affectedKeys().hasOnly(['viewerEmails', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['dayOfWeek', 'startTime', 'endTime', 'subject', 'teacherName', 'room', 'updatedAt'])
+        ) &&
+        isAdmin();
+      allow delete: if isVerifiedSignedIn() && isValidId(slotId) && isAdmin();
+    }
+
+    match /subjects/{subjectId} {
+      allow get: if isVerifiedSignedIn() && isValidId(subjectId) && isAdmin();
+      allow list: if isListAuthorized();
+      allow create: if isVerifiedSignedIn() &&
+        isValidId(subjectId) &&
+        isValidSubject(incoming()) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        isAdmin() &&
+        exists(/databases/$(database)/documents/classes/$(incoming().classId));
+      allow update: if isVerifiedSignedIn() &&
+        isValidId(subjectId) &&
+        isValidSubject(incoming()) &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().classId == existing().classId &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'teacherId']) &&
+        isAdmin();
+      allow delete: if isVerifiedSignedIn() && isValidId(subjectId) && isAdmin();
+    }
+
+    match /teacherEmployeeIds/{employeeId} {
+      allow get: if isVerifiedSignedIn() && isValidId(employeeId) && isAdmin();
+      allow list: if isListAuthorized();
+      allow create: if isVerifiedSignedIn() &&
+        isValidId(employeeId) &&
+        isValidUniqueLock(incoming()) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        isAdmin();
+      allow update: if false;
+      allow delete: if isVerifiedSignedIn() && isValidId(employeeId) && isAdmin();
+    }
+
+    match /teachers/{teacherId} {
+      allow get: if isVerifiedSignedIn() &&
+        isValidId(teacherId) &&
+        (isAdmin() || (isActiveTeacher() && getMobileAccount().entityId == teacherId));
+      allow list: if isListAuthorized();
+      allow create: if isVerifiedSignedIn() &&
+        isValidId(teacherId) &&
+        isValidTeacher(incoming()) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        isAdmin() &&
+        existsAfter(/databases/$(database)/documents/teacherEmployeeIds/$(incoming().employeeId));
+      allow update: if isVerifiedSignedIn() &&
+        isValidId(teacherId) &&
+        isValidTeacher(incoming()) &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().employeeId == existing().employeeId &&
+        incoming().updatedAt == request.time &&
+        (
+          incoming().diff(existing()).affectedKeys().hasOnly(['classIds', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'subject', 'qualification', 'phone', 'classIds', 'updatedAt'])
+        ) &&
+        isAdmin();
+      allow delete: if isVerifiedSignedIn() && isValidId(teacherId) && isAdmin();
+    }
+
+    match /studentRollNumbers/{rollNo} {
+      allow get: if isVerifiedSignedIn() && isValidId(rollNo) && isAdmin();
+      allow list: if isListAuthorized();
+      allow create: if isVerifiedSignedIn() &&
+        isValidId(rollNo) &&
+        isValidUniqueLock(incoming()) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        isAdmin();
+      allow update: if false;
+      allow delete: if isVerifiedSignedIn() && isValidId(rollNo) && isAdmin();
+    }
+
+    match /students/{studentId} {
+      allow get: if isVerifiedSignedIn() &&
+        isValidId(studentId) &&
+        (
+          isAdmin() ||
+          isActiveMobileForStudent(studentId) ||
+          isActiveTeacherForClass(existing().classId)
+        );
+      allow list: if isListAuthorized() || isMobileViewerListed();
+      allow create: if isVerifiedSignedIn() &&
+        isValidId(studentId) &&
+        isValidStudent(incoming()) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        isAdmin() &&
+        exists(/databases/$(database)/documents/classes/$(incoming().classId)) &&
+        existsAfter(/databases/$(database)/documents/studentRollNumbers/$(incoming().rollNo));
+      allow update: if isVerifiedSignedIn() &&
+        isValidId(studentId) &&
+        isValidStudent(incoming()) &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().rollNo == existing().rollNo &&
+        incoming().updatedAt == request.time &&
+        (
+          incoming().diff(existing()).affectedKeys().hasOnly(['feeStatus', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['viewerEmails', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'fatherName', 'phone', 'updatedAt'])
+        ) &&
+        isAdmin();
+      allow delete: if isVerifiedSignedIn() && isValidId(studentId) && isAdmin();
+    }
+
+    match /parentAccounts/{parentId} {
+      allow get: if isVerifiedSignedIn() && isValidId(parentId) && isAdmin();
+      allow list: if isListAuthorized();
+      allow create: if isVerifiedSignedIn() &&
+        isValidId(parentId) &&
+        isValidParentAccount(incoming()) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        isAdmin() &&
+        (incoming().studentIds.size() == 0 || exists(/databases/$(database)/documents/students/$(incoming().studentIds[0])));
+      allow update: if isVerifiedSignedIn() &&
+        isValidId(parentId) &&
+        isValidParentAccount(incoming()) &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'phone', 'email', 'studentIds']) &&
+        isAdmin();
+      allow delete: if isVerifiedSignedIn() && isValidId(parentId) && isAdmin();
+    }
+
+    match /feeVouchers/{voucherId} {
+      allow get: if isVerifiedSignedIn() &&
+        isValidId(voucherId) &&
+        (isAdmin() || isActiveMobileForStudent(existing().studentId));
+      allow list: if isListAuthorized() || isMobileViewerListed();
+      allow create: if isVerifiedSignedIn() &&
+        isValidId(voucherId) &&
+        isValidFeeVoucher(incoming()) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        isAdmin() &&
+        existsAfter(/databases/$(database)/documents/students/$(incoming().studentId));
+      allow update: if isVerifiedSignedIn() &&
+        isValidId(voucherId) &&
+        isValidFeeVoucher(incoming()) &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().studentId == existing().studentId &&
+        incoming().challanNo == existing().challanNo &&
+        incoming().amountPkr == existing().amountPkr &&
+        incoming().updatedAt == request.time &&
+        (
+          (
+            existing().status != 'Paid' &&
+            incoming().status == 'Paid' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'paidAt', 'updatedAt'])
+          ) ||
+          (
+            incoming().status == existing().status &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['viewerEmails', 'updatedAt'])
+          )
+        ) &&
+        isAdmin();
+      allow delete: if isVerifiedSignedIn() && isValidId(voucherId) && isAdmin();
+    }
+
+    match /feeTransactions/{transactionId} {
+      allow get: if isVerifiedSignedIn() && isValidId(transactionId) && isAdmin();
+      allow list: if isBootstrappedAdmin() || (isVerifiedSignedIn() && existing().recordedBy == request.auth.uid);
+      allow create: if isVerifiedSignedIn() &&
+        isValidId(transactionId) &&
+        isValidFeeTransaction(incoming()) &&
+        incoming().recordedBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        isAdmin() &&
+        exists(/databases/$(database)/documents/feeVouchers/$(incoming().voucherId)) &&
+        exists(/databases/$(database)/documents/students/$(incoming().studentId));
+      allow update, delete: if false;
+    }
+
+    match /attendance/{attendanceId} {
+      allow get: if isVerifiedSignedIn() &&
+        isValidId(attendanceId) &&
+        (
+          isAdmin() ||
+          isActiveTeacherForClass(existing().classId) ||
+          isActiveMobileForStudent(existing().studentId)
+        );
+      allow list: if isListAuthorized() || isMobileViewerListed();
+      allow create: if isVerifiedSignedIn() &&
+        isValidId(attendanceId) &&
+        isValidAttendance(incoming()) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        exists(/databases/$(database)/documents/students/$(incoming().studentId)) &&
+        exists(/databases/$(database)/documents/classes/$(incoming().classId)) &&
+        get(/databases/$(database)/documents/students/$(incoming().studentId)).data.classId == incoming().classId &&
+        (isAdmin() || isActiveTeacherForClass(incoming().classId));
+      allow update: if isVerifiedSignedIn() &&
+        isValidId(attendanceId) &&
+        isValidAttendance(incoming()) &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().studentId == existing().studentId &&
+        incoming().classId == existing().classId &&
+        incoming().date == existing().date &&
+        incoming().updatedAt == request.time &&
+        (
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['mark', 'updatedAt']) &&
+            (isAdmin() || isActiveTeacherForClass(existing().classId))
+          ) ||
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['viewerEmails', 'updatedAt']) &&
+            isAdmin()
+          )
+        );
+      allow delete: if isVerifiedSignedIn() && isValidId(attendanceId) && isAdmin();
+    }
+
+    match /examinations/{examId} {
+      allow get: if isVerifiedSignedIn() &&
+        isValidId(examId) &&
+        (isAdmin() || isActiveMobileForClass(existing().classId));
+      allow list: if isListAuthorized() || isMobileViewerListed();
+      allow create: if isVerifiedSignedIn() &&
+        isValidId(examId) &&
+        isValidExam(incoming()) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        isAdmin() &&
+        exists(/databases/$(database)/documents/classes/$(incoming().classId));
+      allow update: if isVerifiedSignedIn() &&
+        isValidId(examId) &&
+        isValidExam(incoming()) &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().classId == existing().classId &&
+        (
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'subject', 'examDate', 'timeSlot', 'room', 'invigilator']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['viewerEmails'])
+        ) &&
+        isAdmin();
+      allow delete: if isVerifiedSignedIn() && isValidId(examId) && isAdmin();
+    }
+
+    match /examinationMarks/{markId} {
+      allow get: if isVerifiedSignedIn() &&
+        isValidId(markId) &&
+        (
+          isAdmin() ||
+          isActiveMobileForStudent(existing().studentId) ||
+          (isActiveTeacher() && get(/databases/$(database)/documents/examinations/$(existing().examId)).data.classId in getMobileAccount().classIds)
+        );
+      allow list: if isListAuthorized() || isMobileViewerListed();
+      allow create: if isVerifiedSignedIn() &&
+        isValidId(markId) &&
+        isValidExamMark(incoming()) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        exists(/databases/$(database)/documents/examinations/$(incoming().examId)) &&
+        exists(/databases/$(database)/documents/students/$(incoming().studentId)) &&
+        get(/databases/$(database)/documents/students/$(incoming().studentId)).data.classId ==
+          get(/databases/$(database)/documents/examinations/$(incoming().examId)).data.classId &&
+        (
+          isAdmin() ||
+          (isActiveTeacher() && get(/databases/$(database)/documents/examinations/$(incoming().examId)).data.classId in getMobileAccount().classIds)
+        );
+      allow update: if isVerifiedSignedIn() &&
+        isValidId(markId) &&
+        isValidExamMark(incoming()) &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().examId == existing().examId &&
+        incoming().studentId == existing().studentId &&
+        incoming().updatedAt == request.time &&
+        (
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['obtainedMarks', 'totalMarks', 'grade', 'updatedAt']) &&
+            (
+              isAdmin() ||
+              (isActiveTeacher() && get(/databases/$(database)/documents/examinations/$(existing().examId)).data.classId in getMobileAccount().classIds)
+            )
+          ) ||
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['viewerEmails', 'updatedAt']) &&
+            isAdmin()
+          )
+        );
+      allow delete: if isVerifiedSignedIn() && isValidId(markId) && isAdmin();
+    }
+
+    match /campusNotices/{noticeId} {
+      allow get: if isVerifiedSignedIn() &&
+        isValidId(noticeId) &&
+        (isAdmin() || isActiveMobileUser());
+      allow list: if isListAuthorized() || isMobileViewerListed();
+      allow create: if isVerifiedSignedIn() &&
+        isValidId(noticeId) &&
+        isValidNotice(incoming()) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        isAdmin();
+      allow update: if isVerifiedSignedIn() &&
+        isValidId(noticeId) &&
+        isValidNotice(incoming()) &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'summary']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['viewerEmails'])
+        ) &&
+        isAdmin();
+      allow delete: if isVerifiedSignedIn() && isValidId(noticeId) && isAdmin();
+    }
+
+    match /mobileAppReleases/{releaseId} {
+      allow get: if isVerifiedSignedIn() &&
+        isValidId(releaseId) &&
+        (isAdmin() || isActiveMobileUser());
+      allow list: if isListAuthorized() || isMobileViewerListed();
+      allow create: if isVerifiedSignedIn() &&
+        isValidId(releaseId) &&
+        isValidMobileAppRelease(incoming()) &&
+        incoming().downloadCount == 0 &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        isAdmin();
+      allow update: if isVerifiedSignedIn() &&
+        isValidId(releaseId) &&
+        isValidMobileAppRelease(incoming()) &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (
+            incoming().downloadCount == existing().downloadCount &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'downloadUrl', 'storagePath', 'fileName', 'fileSizeBytes', 'sha256',
+              'releaseDate', 'minAndroidVersion', 'updateAnnouncement',
+              'installationInstructions', 'isActive', 'viewerEmails', 'updatedAt'
+            ]) &&
+            isAdmin()
+          ) ||
+          (
+            incoming().downloadCount == existing().downloadCount + 1 &&
+            incoming().lastDownloadedAt == request.time &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'downloadCount', 'lastDownloadedAt', 'updatedAt'
+            ]) &&
+            (isAdmin() || isActiveMobileUser())
+          )
+        );
+      allow delete: if isVerifiedSignedIn() && isValidId(releaseId) && isAdmin();
+    }
+
+    match /mobileAppDownloads/{downloadId} {
+      allow get: if isVerifiedSignedIn() && isValidId(downloadId) && isAdmin();
+      allow list: if isBootstrappedAdmin() || (isVerifiedSignedIn() && existing().recordedBy == request.auth.uid);
+      allow create: if isVerifiedSignedIn() &&
+        isValidId(downloadId) &&
+        isValidMobileAppDownload(incoming()) &&
+        incoming().recordedBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        exists(/databases/$(database)/documents/mobileAppReleases/$(incoming().releaseId)) &&
+        (
+          isAdmin() ||
+          (
+            isActiveMobileUser() && (
+              (getMobileAccount().role == 'teacher' && incoming().channel == 'Teacher') ||
+              (getMobileAccount().role == 'parent' && incoming().channel == 'Parent') ||
+              (getMobileAccount().role == 'student' && incoming().channel == 'Student')
+            )
+          )
+        );
+      allow update, delete: if false;
+    }
+  }
+}

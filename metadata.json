@@ -1,0 +1,6 @@
+{
+  "name": "COLLEGE PRO — Admin Login",
+  "description": "Enterprise Windows desktop College Management Software — Admin Login module for Superior Group of Colleges, Kabirwala Campus.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,114 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    color: #0f172a;
+    background-color: #f4f7f5;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+}
+
+/* Crisp enterprise architectural desktop canvas */
+.desktop-canvas-grid {
+  background-color: #f2f6f3;
+  background-image:
+    radial-gradient(circle at 18% 15%, rgba(6, 95, 70, 0.08) 0%, transparent 48%),
+    radial-gradient(circle at 86% 85%, rgba(21, 128, 61, 0.07) 0%, transparent 45%),
+    linear-gradient(to right, rgba(6, 78, 59, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(6, 78, 59, 0.04) 1px, transparent 1px);
+  background-size:
+    100% 100%,
+    100% 100%,
+    40px 40px,
+    40px 40px;
+}
+
+/* Sculpted 3D Windows Enterprise Window Frame */
+.enterprise-window-3d {
+  box-shadow:
+    0 1px 0 0 rgba(255, 255, 255, 0.95) inset,
+    0 24px 60px -16px rgba(5, 46, 31, 0.16),
+    0 10px 24px -10px rgba(5, 46, 31, 0.1),
+    0 0 0 1px rgba(6, 78, 59, 0.1);
+}
+
+/* Sculpted 3D Logo Crest Medallion */
+.crest-medallion-3d {
+  box-shadow:
+    0 1px 0 0 rgba(255, 255, 255, 0.85) inset,
+    0 -2px 6px 0 rgba(4, 57, 39, 0.12) inset,
+    0 16px 32px -8px rgba(2, 32, 20, 0.45),
+    0 4px 10px -2px rgba(2, 32, 20, 0.25);
+}
+
+/* Tactile 3D Enterprise Primary Button */
+.btn-emerald-3d {
+  background: linear-gradient(180deg, #059669 0%, #047857 52%, #065f46 100%);
+  box-shadow:
+    0 1px 0 0 rgba(255, 255, 255, 0.28) inset,
+    0 -2px 0 0 rgba(2, 44, 34, 0.35) inset,
+    0 8px 18px -6px rgba(4, 120, 87, 0.45),
+    0 2px 4px -1px rgba(4, 120, 87, 0.22);
+  transition:
+    transform 150ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 150ms cubic-bezier(0.16, 1, 0.3, 1),
+    filter 150ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.btn-emerald-3d:hover:not(:disabled) {
+  filter: brightness(1.04);
+  transform: translateY(-1px);
+  box-shadow:
+    0 1px 0 0 rgba(255, 255, 255, 0.32) inset,
+    0 -2px 0 0 rgba(2, 44, 34, 0.35) inset,
+    0 12px 24px -6px rgba(4, 120, 87, 0.5),
+    0 3px 6px -1px rgba(4, 120, 87, 0.24);
+}
+
+.btn-emerald-3d:active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow:
+    0 2px 4px 0 rgba(2, 44, 34, 0.35) inset,
+    0 2px 6px -2px rgba(4, 120, 87, 0.35);
+}
+
+/* Tactile Recessed Enterprise Input Field */
+.input-enterprise {
+  box-shadow:
+    0 1px 2px 0 rgba(5, 46, 31, 0.05) inset,
+    0 1px 0 0 rgba(255, 255, 255, 0.9);
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease,
+    background-color 150ms ease;
+}
+
+.input-enterprise:focus {
+  box-shadow:
+    0 0 0 3px rgba(5, 150, 105, 0.16),
+    0 1px 2px 0 rgba(5, 46, 31, 0.04) inset;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
